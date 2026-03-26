@@ -3959,6 +3959,15 @@ namespace ClassicUO.Assets
                 AdvanceWidth = dw + ch.OffsetX + 1 + solidShift
             };
         }
+
+        public override void ClearResources()
+        {
+            for (int i = 0; i < _unicodeFontAddress.Length; i++)
+            {
+                _unicodeFontAddress[i]?.Dispose();
+                _unicodeFontAddress[i] = null;
+            }
+        }
     }
 
     public enum TEXT_ALIGN_TYPE

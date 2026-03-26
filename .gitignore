@@ -265,3 +265,6 @@ __pycache__/
 *.pyc
 /.svn
 Data
+
+# Mac
+*.DS_Store

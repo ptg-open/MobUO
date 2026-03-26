@@ -49,6 +49,12 @@ namespace ClassicUO.Assets
             return span[0];
 
         }
+
+        public override void ClearResources()
+        {
+            _file?.Dispose();
+            _file = null;
+        }
     }
 
 

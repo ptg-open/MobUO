@@ -195,6 +195,12 @@ namespace ClassicUO.Assets
                 Height = (int)h
             };
         }
+
+        public override void ClearResources()
+        {
+            _file?.Dispose();
+            _file = null;
+        }
     }
 
     public ref struct GumpInfo

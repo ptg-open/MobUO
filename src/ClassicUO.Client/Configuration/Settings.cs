@@ -107,6 +107,29 @@ namespace ClassicUO.Configuration
             return Path.Combine(CUOEnviroment.ExecutablePath, SETTINGS_FILENAME);
         }
 
+        /// <summary>
+        /// iOS entry point: load (or create) the per-config settings file so that
+        /// credentials and other per-server preferences persist across app restarts.
+        /// Call before Client.Run(); follow with ApplyConfig() to overwrite the
+        /// server-specific fields (IP, Port, UltimaOnlineDirectory).
+        /// </summary>
+        internal static void LoadForConfig(string dataPath)
+        {
+            string path = Path.Combine(dataPath, SETTINGS_FILENAME);
+            CustomSettingsFilepath = path;
+            if (File.Exists(path))
+            {
+                var loaded = ConfigurationResolver.Load(path, SettingsJsonContext.RealDefault.Settings);
+                if (loaded != null)
+                {
+                    GlobalSettings = loaded;
+                    return;
+                }
+            }
+            // No saved settings for this config — reset to defaults so credentials
+            // from a previously launched config don't bleed through.
+            GlobalSettings = new Settings();
+        }
 
         public void Save()
         {

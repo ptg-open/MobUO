@@ -30,6 +30,9 @@ namespace ClassicUO.Game.Data
 
         public static void Load(TileDataLoader tileData)
         {
+            CaveTiles.Clear();
+            TreeTiles.Clear();
+
             string path = Path.Combine(CUOEnviroment.ExecutablePath, "Data", "Client");
 
             if (!Directory.Exists(path))

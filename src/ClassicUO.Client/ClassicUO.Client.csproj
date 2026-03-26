@@ -1,12 +1,17 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <!-- On iOS the game logic is hosted inside the iOS app bundle, not as a standalone exe. -->
+    <_IsIOSRid>$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('ios'))</_IsIOSRid>
+    <OutputType Condition="'$(_IsIOSRid)' == 'true'">Library</OutputType>
+    <OutputType Condition="'$(_IsIOSRid)' != 'true'">Exe</OutputType>
     <ApplicationIcon>cuoicon.ico</ApplicationIcon>
     <AssemblyName>cuo</AssemblyName>
     <RootNamespace>ClassicUO</RootNamespace>
-    <PublishAot>true</PublishAot>
-    <PlatformTarget>x64</PlatformTarget>
+    <!-- NativeAOT is desktop-only; iOS (device + simulator) uses interpreter/Mono JIT. -->
+    <PublishAot Condition="'$(_IsIOSRid)' != 'true'">true</PublishAot>
+    <!-- x64 platform target is only meaningful for desktop builds. -->
+    <PlatformTarget Condition="'$(_IsIOSRid)' != 'true'">x64</PlatformTarget>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)'=='Release'">
@@ -20,10 +25,17 @@
     <DefineConstants>$(DefineConstants)TRACE</DefineConstants>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(_IsIOSRid)' == 'true'">
+    <DefineConstants>$(DefineConstants);IOS</DefineConstants>
+  </PropertyGroup>
+
 
   <ItemGroup>
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
       <_Parameter1>ClassicUO.UnitTests</_Parameter1>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>ClassicUO.iOS</_Parameter1>
     </AssemblyAttribute>
   </ItemGroup>
 

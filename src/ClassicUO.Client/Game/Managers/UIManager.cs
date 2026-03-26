@@ -407,6 +407,20 @@ namespace ClassicUO.Game.Managers
             {
                 s.Dispose();
             }
+
+            Gumps.Clear();
+
+            // Reset all static control references so disposed session-1 controls
+            // don't persist into session 2 and cause crashes on first Update().
+            MouseOverControl = null;
+            DraggingControl = null;
+            _isDraggingControl = false;
+            SystemChat = null;
+            PopupMenu = null;
+            ContextMenu = null;
+            _keyboardFocusControl = null;
+            _lastFocus = null;
+            System.Array.Clear(_mouseDownControls, 0, _mouseDownControls.Length);
         }
 
 

@@ -67,6 +67,12 @@ namespace ClassicUO.Assets
 
             return -1;
         }
+
+        public override void ClearResources()
+        {
+            _file?.Dispose();
+            _file = null;
+        }
     }
 
     public class SkillEntry

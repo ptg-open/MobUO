@@ -715,7 +715,7 @@ namespace ClassicUO.Network
 
         internal static int ProcessWndProc(SDL.SDL_Event* e)
         {
-            var result = Client.Game.PluginHost?.SdlEvent(e) ?? 0;
+            var result = Client.Game?.PluginHost?.SdlEvent(e) ?? 0;
 
             foreach (Plugin plugin in Plugins)
             {

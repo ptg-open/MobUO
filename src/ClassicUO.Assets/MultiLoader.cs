@@ -111,6 +111,12 @@ namespace ClassicUO.Assets
             return list;
         }
 
+        public override void ClearResources()
+        {
+            File?.Dispose();
+            File = null;
+        }
+
         [StructLayout(LayoutKind.Sequential, Pack = 1)]
         struct MultiBlock
         {

@@ -106,6 +106,8 @@ namespace ClassicUO.Assets
 
             path = FileManager.GetUOFilePath(FileManager.Version >= ClientVersion.CV_4011C ?  @"Music/Digital/Config.txt" : @"Music/Config.txt");
 
+            _musicData.Clear();
+
             if (File.Exists(path))
             {
                 using (var reader = new StreamReader(path))
@@ -302,6 +304,8 @@ namespace ClassicUO.Assets
         public override void ClearResources()
         {
             _musicData.Clear();
+            _file?.Dispose();
+            _file = null;
         }
     }
 }

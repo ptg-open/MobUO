@@ -221,6 +221,12 @@ namespace ClassicUO.Assets
                 Height = height
             };
         }
+
+        public override void ClearResources()
+        {
+            _file?.Dispose();
+            _file = null;
+        }
     }
 
     public ref struct ArtInfo
