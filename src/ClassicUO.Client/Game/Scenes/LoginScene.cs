@@ -86,15 +86,18 @@ namespace ClassicUO.Game.Scenes
                 }
             }
 
-            if (Client.Game.IsWindowMaximized())
+            if (!CUOEnviroment.IsMobile)
             {
-                Client.Game.RestoreWindow();
-            }
+                if (Client.Game.IsWindowMaximized())
+                {
+                    Client.Game.RestoreWindow();
+                }
 
-            int width = Client.Game.ScaleWithDpi(640);
-            int height = Client.Game.ScaleWithDpi(480);
-            SDL.SDL_SetWindowMinimumSize(Client.Game.Window.Handle, width, height);
-            Client.Game.SetWindowSize(width, height);
+                int width = Client.Game.ScaleWithDpi(640);
+                int height = Client.Game.ScaleWithDpi(480);
+                SDL.SDL_SetWindowMinimumSize(Client.Game.Window.Handle, width, height);
+                Client.Game.SetWindowSize(width, height);
+            }
         }
 
 

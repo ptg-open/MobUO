@@ -19,16 +19,22 @@ namespace ClassicUO
         public static uint CurrentRefreshRate;
         public static bool SkipLoginScreen;
         public static bool NoServerPing;
+        public static bool IsMobile;
 
         public static readonly bool IsWindows = Environment.OSVersion.Platform == PlatformID.Win32NT || Environment.OSVersion.Platform == PlatformID.Win32Windows || Environment.OSVersion.Platform == PlatformID.Win32S || Environment.OSVersion.Platform == PlatformID.WinCE;
         public static readonly bool IsUnix = !IsWindows;
 
         public static readonly string Version = Assembly.GetExecutingAssembly()?.GetName()?.Version?.ToString() ?? "0.0.0.0";
-        public static readonly string ExecutablePath =
+        private static string? _executablePath;
+        public static string ExecutablePath
+        {
+            get => _executablePath ??=
 #if NETFRAMEWORK
-           AppContext.BaseDirectory; // Path.GetDirectoryName(Assembly.GetEntryAssembly()?.Location);
+                AppContext.BaseDirectory;
 #else
-            Environment.CurrentDirectory;
+                Environment.CurrentDirectory;
 #endif
+            set => _executablePath = value;
+        }
     }
 }

@@ -98,7 +98,7 @@ namespace ClassicUO
 
         public void Unload()
         {
-            FileManager.Dispose();
+            FileManager?.Dispose();
             World?.Map?.Destroy();
         }
 
@@ -212,20 +212,30 @@ namespace ClassicUO
 
             Log.Trace("Running game...");
 
-            using (Game = new GameController(pluginHost))
+            // https://github.com/FNA-XNA/FNA/wiki/7:-FNA-Environment-Variables#fna_graphics_enable_highdpi
+            CUOEnviroment.IsHighDPI = Environment.GetEnvironmentVariable("FNA_GRAPHICS_ENABLE_HIGHDPI") == "1";
+
+            if (CUOEnviroment.IsHighDPI)
             {
-                // https://github.com/FNA-XNA/FNA/wiki/7:-FNA-Environment-Variables#fna_graphics_enable_highdpi
-                CUOEnviroment.IsHighDPI = Environment.GetEnvironmentVariable("FNA_GRAPHICS_ENABLE_HIGHDPI") == "1";
-
-                if (CUOEnviroment.IsHighDPI)
-                {
-                    Log.Trace("HIGH DPI - ENABLED");
-                }
-
-                Game.Run();
+                Log.Trace("HIGH DPI - ENABLED");
             }
 
-            Log.Trace("Exiting game...");
+            // On iOS, FNA's Game.Run() blocks (uses a while-loop, not CADisplayLink).
+            // The using block is safe here: Dispose() is called after the loop exits,
+            // which triggers UnloadContent() via the DeviceDisposing event.
+            // try/finally ensures Game is always reset to null even if an exception is thrown.
+            try
+            {
+                using (Game = new GameController(pluginHost))
+                {
+                    Game.Run();
+                }
+            }
+            finally
+            {
+                Game = null;
+                Log.Trace("Exiting game...");
+            }
         }
 
         public static void ShowErrorMessage(string msg)

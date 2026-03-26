@@ -27,6 +27,16 @@ namespace ClassicUO
 {
     internal unsafe class GameController : Microsoft.Xna.Framework.Game
     {
+        // Static reference used by the AOT-safe native callback on iOS.
+        // Safe because only one GameController is ever alive at a time.
+        private static GameController? _instance;
+
+        /// <summary>
+        /// Called from <see cref="LoadContent"/> after the world is set up.
+        /// ClassicUO.iOS registers the mobile overlay here to keep mobile UI out of this assembly.
+        /// </summary>
+        internal static Action<Game.World>? OnMobileGumpsReady;
+
         private SDL_EventFilter _filter;
 
         private bool _ignoreNextTextInput;
@@ -99,17 +109,42 @@ namespace ClassicUO
                 GraphicManager.GraphicsProfile = GraphicsProfile.HiDef;
             }
 
+            if (CUOEnviroment.IsMobile)
+            {
+                // SDL creates the window at DefaultBackBufferWidth×Height (800×600).
+                // Force fullscreen so it fills the iPad/iPhone screen before anything else runs.
+                SDL_SetWindowFullscreen(Window.Handle, true);
+                GraphicManager.PreferredBackBufferWidth  = Window.ClientBounds.Width;
+                GraphicManager.PreferredBackBufferHeight = Window.ClientBounds.Height;
+            }
+
             GraphicManager.ApplyChanges();
 
             SetRefreshRate(Settings.GlobalSettings.FPS);
             _uoSpriteBatch = new UltimaBatcher2D(GraphicsDevice);
 
+            _instance = this;
+#if IOS
+            // On iOS (Mono AOT-only), we cannot create delegate wrappers at runtime.
+            // [UnmanagedCallersOnly] generates a native trampoline at AOT compile time.
+            // We obtain the raw function pointer and pass it via a custom IntPtr DllImport
+            // so the compiler never needs to wrap it in a managed delegate.
+            SDL_SetEventFilter_FP(
+                (IntPtr)(delegate* unmanaged[Cdecl]<IntPtr, SDL_Event*, byte>)&HandleSdlEventStatic,
+                IntPtr.Zero);
+#else
             _filter = HandleSdlEvent;
             SDL_SetEventFilter(_filter, IntPtr.Zero);
+#endif
 
             Microsoft.Xna.Framework.Input.TextInputEXT.StartTextInput();
 
             _displayScale = DpiScale;
+
+            // Flush any SDL_EVENT_QUIT that was posted when the previous session's
+            // SDL window was destroyed (e.g. via Dispose()). Without this, the
+            // FNA poll loop immediately exits on the second game launch.
+            SDL_FlushEvent((uint)SDL_EventType.SDL_EVENT_QUIT);
 
             base.Initialize();
         }
@@ -144,6 +179,8 @@ namespace ClassicUO
 
             Log.Trace("Done!");
 
+            OnMobileGumpsReady?.Invoke(UO.World);
+
             SetScene(new LoginScene(UO.World));
 #endif
             SetWindowPositionBySettings();
@@ -161,6 +198,11 @@ namespace ClassicUO
             Audio?.StopMusic();
             Settings.GlobalSettings.Save();
             Plugin.OnClosing();
+
+            Scene?.Dispose();
+            Scene = null;
+
+            UIManager.Clear();
 
             UO.Unload();
 
@@ -586,6 +628,20 @@ namespace ClassicUO
             }
         }
 
+#if IOS
+        // Custom DllImport using IntPtr for the filter parameter so we can pass a raw
+        // function pointer without wrapping it in a managed delegate (which AOT can't do).
+        [System.Runtime.InteropServices.DllImport("SDL3", EntryPoint = "SDL_SetEventFilter")]
+        private static extern void SDL_SetEventFilter_FP(IntPtr filter, IntPtr userdata);
+
+        // [UnmanagedCallersOnly] directs the AOT compiler to emit a native-callable
+        // trampoline for this static method at compile time — no JIT needed.
+        [System.Runtime.InteropServices.UnmanagedCallersOnly(
+            CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+        private static byte HandleSdlEventStatic(IntPtr userData, SDL_Event* sdlEvent)
+            => _instance!.HandleSdlEvent(userData, sdlEvent) ? (byte)1 : (byte)0;
+#endif
+
         private bool HandleSdlEvent(IntPtr userData, SDL_Event* sdlEvent)
         {
             // Don't pass SDL events to the plugin host before the plugins are initialized
@@ -894,6 +950,112 @@ namespace ClassicUO
 
                     break;
                 }
+#if IOS
+                case SDL_EventType.SDL_EVENT_FINGER_DOWN:
+                {
+                    int tx = TouchNormToLogical(sdlEvent->tfinger.x, GraphicManager.PreferredBackBufferWidth);
+                    int ty = TouchNormToLogical(sdlEvent->tfinger.y, GraphicManager.PreferredBackBufferHeight);
+
+                    Input.Touch.Down(sdlEvent->tfinger.fingerID, tx, ty);
+
+                    if (Input.Touch.PrimaryFingerId == sdlEvent->tfinger.fingerID
+                        && !Input.Touch.JoystickArea.Contains(tx, ty))
+                    {
+                        Mouse.Position = new Microsoft.Xna.Framework.Point(tx, ty);
+                        Mouse.MouseInWindow = true;
+
+                        uint lastClickTime = Mouse.LastLeftButtonClickTime;
+                        Mouse.ButtonPress(MouseButtonType.Left);
+
+                        uint ticks = Time.Ticks;
+
+                        if (lastClickTime + Mouse.MOUSE_DELAY_DOUBLE_CLICK >= ticks)
+                        {
+                            lastClickTime = 0;
+
+                            bool res = Scene.OnMouseDoubleClick(MouseButtonType.Left)
+                                || UIManager.OnMouseDoubleClick(MouseButtonType.Left);
+
+                            if (!res)
+                            {
+                                if (!Scene.OnMouseDown(MouseButtonType.Left))
+                                    UIManager.OnMouseButtonDown(MouseButtonType.Left);
+                            }
+                            else
+                            {
+                                lastClickTime = 0xFFFF_FFFF;
+                            }
+                        }
+                        else
+                        {
+                            if (!Scene.OnMouseDown(MouseButtonType.Left))
+                                UIManager.OnMouseButtonDown(MouseButtonType.Left);
+
+                            lastClickTime = Mouse.CancelDoubleClick ? 0 : ticks;
+                        }
+
+                        Mouse.LastLeftButtonClickTime = lastClickTime;
+                    }
+
+                    break;
+                }
+
+                case SDL_EventType.SDL_EVENT_FINGER_MOTION:
+                {
+                    int tx = TouchNormToLogical(sdlEvent->tfinger.x, GraphicManager.PreferredBackBufferWidth);
+                    int ty = TouchNormToLogical(sdlEvent->tfinger.y, GraphicManager.PreferredBackBufferHeight);
+
+                    Input.Touch.Move(sdlEvent->tfinger.fingerID, tx, ty);
+
+                    if (Input.Touch.PrimaryFingerId == sdlEvent->tfinger.fingerID
+                        && Input.Touch.JoystickFingerId != sdlEvent->tfinger.fingerID)
+                    {
+                        Mouse.Position = new Microsoft.Xna.Framework.Point(tx, ty);
+
+                        if (Mouse.IsDragging)
+                        {
+                            if (!Scene.OnMouseDragging())
+                                UIManager.OnMouseDragging();
+                        }
+                    }
+
+                    break;
+                }
+
+                case SDL_EventType.SDL_EVENT_FINGER_UP:
+                case SDL_EventType.SDL_EVENT_FINGER_CANCELED:
+                {
+                    int tx = TouchNormToLogical(sdlEvent->tfinger.x, GraphicManager.PreferredBackBufferWidth);
+                    int ty = TouchNormToLogical(sdlEvent->tfinger.y, GraphicManager.PreferredBackBufferHeight);
+
+                    bool isPrimary = Input.Touch.PrimaryFingerId == sdlEvent->tfinger.fingerID;
+                    bool isJoystick = Input.Touch.JoystickFingerId == sdlEvent->tfinger.fingerID;
+                    Input.Touch.Up(sdlEvent->tfinger.fingerID);
+                    if (isJoystick) Input.Touch.JoystickFingerId = null;
+
+                    if (isPrimary && !isJoystick)
+                    {
+                        Mouse.Position = new Microsoft.Xna.Framework.Point(tx, ty);
+
+                        uint lastClickTime = Mouse.LastLeftButtonClickTime;
+
+                        if (lastClickTime != 0xFFFF_FFFF)
+                        {
+                            if (!Scene.OnMouseUp(MouseButtonType.Left)
+                                || UIManager.LastControlMouseDown(MouseButtonType.Left) != null)
+                            {
+                                UIManager.OnMouseButtonUp(MouseButtonType.Left);
+                            }
+                        }
+
+                        Mouse.ButtonRelease(MouseButtonType.Left);
+                        Mouse.Update();
+                    }
+
+                    break;
+                }
+#endif
+
                 case SDL_EventType.SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
                 case SDL_EventType.SDL_EVENT_WINDOW_DISPLAY_CHANGED:
                 {
@@ -925,6 +1087,17 @@ namespace ClassicUO
 
             return true;
         }
+
+        /// <summary>
+        /// Converts an SDL normalized touch coordinate (0..1) to a logical screen pixel,
+        /// applying the same DPI + backbuffer scaling used by Mouse.Update().
+        /// </summary>
+#if IOS
+        private int TouchNormToLogical(float normalized, int backbufferDimension)
+        {
+            return (int)(normalized * backbufferDimension / DpiScale);
+        }
+#endif
 
         protected override void OnExiting(object sender, EventArgs args)
         {

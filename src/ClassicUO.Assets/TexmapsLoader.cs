@@ -96,6 +96,12 @@ namespace ClassicUO.Assets
                 Height = size
             };
         }
+
+        public override void ClearResources()
+        {
+            _file?.Dispose();
+            _file = null;
+        }
     }
 
     public ref struct TexmapInfo

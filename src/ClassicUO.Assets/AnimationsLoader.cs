@@ -75,8 +75,17 @@ namespace ClassicUO.Assets
                     if (File.Exists(pathuop))
                     {
                         _filesUop[i] = new UOFileUop(pathuop, "build/animationlegacyframe/{0:D6}/{0:D2}.bin");
-                        _filesUop[i].FillEntries();
-                        loaduop = true;
+                        try
+                        {
+                            _filesUop[i].FillEntries();
+                            loaduop = true;
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Error($"[AnimationsLoader] Skipping corrupt UOP '{pathuop}': {ex.Message}");
+                            _filesUop[i].Dispose();
+                            _filesUop[i] = null;
+                        }
                     }
                 }
 
@@ -910,7 +919,20 @@ namespace ClassicUO.Assets
                     : AnimationGroupsType.Human;
         }
 
-        public override void ClearResources() { }
+        public override void ClearResources()
+        {
+            for (int i = 0; i < _files.Length; i++)
+            {
+                _files[i]?.Dispose();
+                _files[i] = null;
+            }
+
+            for (int i = 0; i < _filesUop.Length; i++)
+            {
+                _filesUop[i]?.Dispose();
+                _filesUop[i] = null;
+            }
+        }
 
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

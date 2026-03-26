@@ -14,6 +14,14 @@ namespace ClassicUO.Renderer
 
         public static void Initialize(GraphicsDevice device)
         {
+            if (_device != device)
+            {
+                foreach (var tex in _textures.Values)
+                {
+                    try { tex?.Dispose(); } catch { }
+                }
+                _textures.Clear();
+            }
             _device = device;
         }
 

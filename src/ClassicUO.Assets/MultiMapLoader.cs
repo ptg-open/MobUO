@@ -261,6 +261,21 @@ namespace ClassicUO.Assets
                 Height = pheight,
             };
         }
+
+        public override void ClearResources()
+        {
+            _file?.Dispose();
+            _file = null;
+
+            if (_facets != null)
+            {
+                for (int i = 0; i < _facets.Length; i++)
+                {
+                    _facets[i]?.Dispose();
+                    _facets[i] = null;
+                }
+            }
+        }
     }
 
     public ref struct MultiMapInfo

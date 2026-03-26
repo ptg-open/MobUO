@@ -67,5 +67,11 @@ namespace ClassicUO.Assets
         public UOFileIndex5D[] Patches { get; private set; } = Array.Empty<UOFileIndex5D>();
 
         public UOFileMul File { get; private set; }
+
+        public override void ClearResources()
+        {
+            File?.Dispose();
+            File = null;
+        }
     }
 }

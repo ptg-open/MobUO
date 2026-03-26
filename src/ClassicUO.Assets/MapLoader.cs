@@ -611,6 +611,29 @@ namespace ClassicUO.Assets
 
             return ref BlockData[map][block];
         }
+
+        public override void ClearResources()
+        {
+            foreach (var arr in new FileReader[][] { _filesMap, _filesMapX, _filesStatics, _filesIdxStatics, _filesStaticsX, _filesIdxStaticsX })
+            {
+                if (arr == null) continue;
+                for (int i = 0; i < arr.Length; i++)
+                {
+                    arr[i]?.Dispose();
+                    arr[i] = null;
+                }
+            }
+
+            foreach (var arr in new UOFileMul[][] { _mapDif, _mapDifl, _staDif, _staDifi, _staDifl })
+            {
+                if (arr == null) continue;
+                for (int i = 0; i < arr.Length; i++)
+                {
+                    arr[i]?.Dispose();
+                    arr[i] = null;
+                }
+            }
+        }
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]

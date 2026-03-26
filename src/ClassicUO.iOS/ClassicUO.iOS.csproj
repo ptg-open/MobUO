@@ -1,0 +1,171 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-ios</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RuntimeIdentifiers>ios-arm64;iossimulator-arm64;iossimulator-x64</RuntimeIdentifiers>
+    <SupportedOSPlatformVersion>16.0</SupportedOSPlatformVersion>
+    <AssemblyName>ClassicUO.iOS</AssemblyName>
+
+    <!--
+      Native AOT is not yet fully supported for the full FNA dependency chain on iOS.
+      Disable PublishAot inherited from Directory.Build.props for this project.
+    -->
+    <PublishAot>false</PublishAot>
+    <!--
+      ClassicUO.Client has OutputType=Exe on desktop but is conditional-Library for iOS.
+      Suppress NETSDK1150: the design-time check fires before our runtime conditions are
+      evaluated, but the build itself sets OutputType=Library via _IsIOSRid.
+    -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+    <!--
+      Directory.Build.props sets TargetFramework=net10.0 globally which would conflict;
+      override it here so this project targets the iOS workload.
+    -->
+    <TargetFrameworkOverride>net10.0-ios</TargetFrameworkOverride>
+
+    <!-- iOS bundle metadata -->
+    <ApplicationId>eu.classicuo.ios</ApplicationId>
+    <ApplicationTitle>MobUO</ApplicationTitle>
+    <ApplicationVersion>1.0</ApplicationVersion>
+    <ApplicationDisplayVersion>1.1.0</ApplicationDisplayVersion>
+    <CodesignKey>Apple Development</CodesignKey>
+
+    <!-- Physical device signing: pass APPLE_TEAM_ID env var or set AppleDeveloperId directly -->
+    <AppleDeveloperId Condition="'$(AppleDeveloperId)' == ''">$(APPLE_TEAM_ID)</AppleDeveloperId>
+    <!-- Entitlements required for development device deployment -->
+    <CodesignEntitlements Condition="'$(RuntimeIdentifier)' == 'ios-arm64'">Entitlements.plist</CodesignEntitlements>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Merge extra Info.plist keys (UIApplicationSupportsIndirectInputEvents) into the generated manifest -->
+    <PartialAppManifest Include="Info.partial.plist" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      Propagate the RuntimeIdentifier so ClassicUO.Client's conditional properties
+      (OutputType=Library, PublishAot=false) fire correctly when built for iOS.
+    -->
+    <ProjectReference Include="..\ClassicUO.Client\ClassicUO.Client.csproj">
+      <AdditionalProperties>RuntimeIdentifier=$(RuntimeIdentifier)</AdditionalProperties>
+    </ProjectReference>
+  </ItemGroup>
+
+  <!--
+    iOS Simulator native libraries (arm64, built from source).
+    NativeReference causes MSBuild to copy them into the .app/Frameworks/ directory
+    and add them to the binary's rpath so P/Invoke can find them at runtime.
+    Only included when building for the simulator RID.
+  -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'iossimulator-arm64' Or '$(RuntimeIdentifier)' == 'iossimulator-x64'">
+    <NativeReference Include="..\..\external\iossimulator\libSDL3.dylib">
+      <Kind>Dynamic</Kind>
+      <SmartLink>false</SmartLink>
+    </NativeReference>
+    <NativeReference Include="..\..\external\iossimulator\libFNA3D.dylib">
+      <Kind>Dynamic</Kind>
+      <SmartLink>false</SmartLink>
+    </NativeReference>
+    <NativeReference Include="..\..\external\iossimulator\libFAudio.dylib">
+      <Kind>Dynamic</Kind>
+      <SmartLink>false</SmartLink>
+    </NativeReference>
+  </ItemGroup>
+
+  <!--
+    Physical device native libraries (ios-arm64, built from source).
+    Build them with: bash scripts/build-ios-native-libs.sh -target device
+  -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'ios-arm64'">
+    <NativeReference Include="..\..\external\ios\libSDL3.dylib">
+      <Kind>Dynamic</Kind>
+      <SmartLink>false</SmartLink>
+    </NativeReference>
+    <NativeReference Include="..\..\external\ios\libFNA3D.dylib">
+      <Kind>Dynamic</Kind>
+      <SmartLink>false</SmartLink>
+    </NativeReference>
+    <NativeReference Include="..\..\external\ios\libFAudio.dylib">
+      <Kind>Dynamic</Kind>
+      <SmartLink>false</SmartLink>
+    </NativeReference>
+  </ItemGroup>
+
+  <!--
+    Pre-build (device + signing only): inject APPLE_TEAM_ID into a resolved copy of
+    Entitlements.plist in obj/ so the source file stays free of hardcoded team IDs.
+    The dynamic CodesignEntitlements override is picked up by FixNativeLibLoadPaths.
+  -->
+  <Target Name="PrepareEntitlements" BeforeTargets="Build"
+          Condition="'$(RuntimeIdentifier)' == 'ios-arm64' And '$(AppleDeveloperId)' != ''">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)/Entitlements.plist"
+          DestinationFiles="$(IntermediateOutputPath)Entitlements.plist"
+          SkipUnchangedFiles="false" />
+    <XmlPoke XmlInputPath="$(IntermediateOutputPath)Entitlements.plist"
+             Query="/plist/dict/string[preceding-sibling::key[1]='application-identifier']"
+             Value="$(AppleDeveloperId).eu.classicuo.ios" />
+    <XmlPoke XmlInputPath="$(IntermediateOutputPath)Entitlements.plist"
+             Query="/plist/dict/string[preceding-sibling::key[1]='com.apple.developer.team-identifier']"
+             Value="$(AppleDeveloperId)" />
+    <PropertyGroup>
+      <CodesignEntitlements>$(IntermediateOutputPath)Entitlements.plist</CodesignEntitlements>
+    </PropertyGroup>
+  </Target>
+
+  <!--
+    Post-build: the NativeReference linker embeds load paths of
+    @executable_path/Contents/MonoBundle/libXxx.dylib but the build copies
+    the dylibs to the app bundle root. Fix the load commands so dyld finds them,
+    then re-sign with the appropriate identity:
+      - Simulator: ad-hoc (-) so the simulator's codesign check passes.
+      - Device: $(CodesignKey) (developer cert) so the device accepts the bundle.
+  -->
+  <Target Name="FixNativeLibLoadPaths" AfterTargets="Build"
+          Condition="'$(RuntimeIdentifier)' == 'iossimulator-arm64' Or
+                     '$(RuntimeIdentifier)' == 'iossimulator-x64' Or
+                     '$(RuntimeIdentifier)' == 'ios-arm64'">
+    <PropertyGroup>
+      <_AppBundle>$(OutputPath)$(AssemblyName).app</_AppBundle>
+      <_AppExe>$(_AppBundle)/$(AssemblyName)</_AppExe>
+      <!-- Device uses developer cert; simulator uses ad-hoc -->
+      <_SignId Condition="'$(RuntimeIdentifier)' == 'ios-arm64'">$(CodesignKey)</_SignId>
+      <_SignId Condition="'$(RuntimeIdentifier)' != 'ios-arm64'">-</_SignId>
+      <!-- Device re-sign must preserve entitlements; simulator ad-hoc needs none -->
+      <_EntitlementsArg Condition="'$(RuntimeIdentifier)' == 'ios-arm64' And '$(CodesignEntitlements)' != ''"> --entitlements '$(MSBuildThisFileDirectory)$(CodesignEntitlements)'</_EntitlementsArg>
+      <_EntitlementsArg Condition="'$(RuntimeIdentifier)' != 'ios-arm64'"></_EntitlementsArg>
+    </PropertyGroup>
+    <!-- Fix load commands -->
+    <Exec Command="install_name_tool -change '@executable_path/Contents/MonoBundle/libSDL3.dylib'  '@executable_path/libSDL3.dylib'  '$(_AppExe)' 2>/dev/null || true" />
+    <Exec Command="install_name_tool -change '@executable_path/Contents/MonoBundle/libFNA3D.dylib' '@executable_path/libFNA3D.dylib' '$(_AppExe)' 2>/dev/null || true" />
+    <Exec Command="install_name_tool -change '@executable_path/Contents/MonoBundle/libFAudio.dylib' '@executable_path/libFAudio.dylib' '$(_AppExe)' 2>/dev/null || true" />
+    <!-- Fix dylib-to-dylib SDL3 reference in device build.
+         libFAudio.dylib and libFNA3D.dylib have @rpath/libSDL3.0.dylib + LC_RPATH=/tmp/…
+         baked in at CMake build time. On a physical device dyld cannot resolve that path;
+         change to @executable_path/libSDL3.dylib to match the bundled filename. -->
+    <Exec Condition="'$(RuntimeIdentifier)' == 'ios-arm64'"
+          Command="install_name_tool -change '@rpath/libSDL3.0.dylib' '@executable_path/libSDL3.dylib' '$(_AppBundle)/libFAudio.dylib' 2>/dev/null || true" />
+    <Exec Condition="'$(RuntimeIdentifier)' == 'ios-arm64'"
+          Command="install_name_tool -change '@rpath/libSDL3.0.dylib' '@executable_path/libSDL3.dylib' '$(_AppBundle)/libFNA3D.dylib' 2>/dev/null || true" />
+    <Exec Condition="'$(RuntimeIdentifier)' == 'iossimulator-arm64'"
+          Command="install_name_tool -change '@rpath/libSDL3.0.dylib' '@executable_path/libSDL3.dylib' '$(_AppBundle)/libFAudio.dylib' 2>/dev/null || true" />
+    <Exec Condition="'$(RuntimeIdentifier)' == 'iossimulator-arm64'"
+          Command="install_name_tool -change '@rpath/libSDL3.0.dylib' '@executable_path/libSDL3.dylib' '$(_AppBundle)/libFNA3D.dylib' 2>/dev/null || true" />
+    <!-- Re-sign native dylibs -->
+    <Exec Command="codesign -f -s '$(_SignId)' '$(_AppBundle)/libSDL3.dylib'  2>/dev/null || true" />
+    <Exec Command="codesign -f -s '$(_SignId)' '$(_AppBundle)/libFNA3D.dylib' 2>/dev/null || true" />
+    <Exec Command="codesign -f -s '$(_SignId)' '$(_AppBundle)/libFAudio.dylib' 2>/dev/null || true" />
+    <!-- Force UIDeviceFamily = {1,2} (universal: iPhone + iPad).
+         The .NET iOS SDK ReadAppManifest task only preserves the first integer,
+         so we patch the built plist directly with PlistBuddy. -->
+    <Exec Command="/usr/libexec/PlistBuddy -c 'Delete :UIDeviceFamily' '$(_AppBundle)/Info.plist' 2>/dev/null || true" />
+    <Exec Command="/usr/libexec/PlistBuddy -c 'Add :UIDeviceFamily array' '$(_AppBundle)/Info.plist'" />
+    <Exec Command="/usr/libexec/PlistBuddy -c 'Add :UIDeviceFamily:0 integer 1' '$(_AppBundle)/Info.plist'" />
+    <Exec Command="/usr/libexec/PlistBuddy -c 'Add :UIDeviceFamily:1 integer 2' '$(_AppBundle)/Info.plist'" />
+    <!-- Re-sign whole bundle — include entitlements for device so they aren't stripped -->
+    <Exec Command="codesign -f -s '$(_SignId)'$(_EntitlementsArg) '$(_AppBundle)' 2>/dev/null || true" />
+  </Target>
+
+</Project>

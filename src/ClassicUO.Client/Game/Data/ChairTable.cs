@@ -11,6 +11,8 @@ namespace ClassicUO.Game.Data
 
         public static void Load()
         {
+            Table.Clear();
+
             string path = Path.Combine(CUOEnviroment.ExecutablePath, "Data", "Client");
 
             if (!Directory.Exists(path))
