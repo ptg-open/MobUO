@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using ClassicUO.Mobile;
 using UIKit;
 
 namespace ClassicUO.iOS

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          package="eu.classicuo.android">
+
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
+
+  <!-- Network access for file download -->
+  <uses-permission android:name="android.permission.INTERNET" />
+  <!-- Storage access for UO data files (legacy; scoped storage used on API 29+) -->
+  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+                   android:maxSdkVersion="28" />
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+                   android:maxSdkVersion="32" />
+
+  <application android:label="MobUO"
+               android:icon="@mipmap/ic_launcher"
+               android:theme="@style/AppTheme"
+               android:hardwareAccelerated="true"
+               android:allowBackup="false"
+               android:networkSecurityConfig="@xml/network_security_config">
+
+    <!-- Launcher: MobUO server list -->
+    <activity android:name="eu.classicuo.android.LauncherActivity"
+              android:label="MobUO"
+              android:exported="true"
+              android:configChanges="orientation|screenSize|keyboardHidden">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+
+    <!-- Game activity (SDL) — started from LauncherActivity / ConfigurationActivity -->
+    <activity android:name="eu.classicuo.android.MainActivity"
+              android:label="MobUO"
+              android:exported="false"
+              android:hardwareAccelerated="true"
+              android:configChanges="orientation|screenSize|keyboardHidden|density"
+              android:launchMode="singleTask" />
+
+    <!-- Configuration (add/edit server + download data) -->
+    <activity android:name="eu.classicuo.android.ConfigurationActivity"
+              android:label="Configuration"
+              android:exported="false"
+              android:windowSoftInputMode="adjustResize" />
+
+  </application>
+</manifest>

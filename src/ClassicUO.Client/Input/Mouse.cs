@@ -41,7 +41,10 @@ namespace ClassicUO.Input
                     break;
             }
 
-            SDL.SDL_CaptureMouse(true);
+            // SDL_CaptureMouse uses requestPointerCapture() on Android, which must run on
+            // the UI thread and can break touch routing when called from the game thread.
+            if (!CUOEnviroment.IsMobile)
+                SDL.SDL_CaptureMouse(true);
         }
 
         /* Log a button release event at the given time */
@@ -73,7 +76,8 @@ namespace ClassicUO.Input
 
             if (!(LButtonPressed || RButtonPressed || MButtonPressed))
             {
-                SDL.SDL_CaptureMouse(false);
+                if (!CUOEnviroment.IsMobile)
+                    SDL.SDL_CaptureMouse(false);
             }
         }
 
@@ -113,6 +117,12 @@ namespace ClassicUO.Input
 
         public static void Update()
         {
+            if (CUOEnviroment.IsMobile)
+            {
+                IsDragging = LButtonPressed || RButtonPressed || MButtonPressed;
+                return;
+            }
+
             if (!MouseInWindow)
             {
                 SDL.SDL_GetGlobalMouseState(out float x, out float y);

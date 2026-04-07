@@ -72,18 +72,13 @@ namespace ClassicUO.Game.UI.Gumps
 
         public void SetInScreen()
         {
-            Rectangle windowBounds = Client.Game.ClientBounds;
-            Rectangle bounds = Bounds;
-            bounds.X += windowBounds.X;
-            bounds.Y += windowBounds.Y;
+            Rectangle w = Client.Game.ClientBounds;
+            const int minVisible = 32; // px that must remain on-screen so the gump stays grabbable
 
-            if (windowBounds.Intersects(bounds))
-            {
-                return;
-            }
-
-            X = 0;
-            Y = 0;
+            if (X + Width  < minVisible)           X = minVisible - Width;
+            if (Y          < 0)                    Y = 0;
+            if (X          > w.Width  - minVisible) X = w.Width  - minVisible;
+            if (Y + Height < minVisible)            Y = minVisible - Height;
         }
 
         public virtual void Restore(XmlElement xml)

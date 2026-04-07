@@ -14,11 +14,12 @@ namespace ClassicUO.Game.UI.Gumps
         public QuestionGump(World world, string message, Action<bool> result) : base(world, 0, 0)
         {
             CanCloseWithRightClick = true;
+
             Add(new GumpPic(0, 0, 0x0816, 0));
 
             ref readonly var gumpInfo = ref Client.Game.UO.Gumps.GetGump(0x0816);
 
-            Width = gumpInfo.UV.Width;
+            Width  = gumpInfo.UV.Width;
             Height = gumpInfo.UV.Height;
 
             Add(new Label(message, false, 0x0386, 165, font: 1) { X = 33, Y = 30 });
@@ -44,7 +45,7 @@ namespace ClassicUO.Game.UI.Gumps
             CanMove = false;
             IsModal = true;
 
-            X = (Client.Game.ClientBounds.Width - Width) >> 1;
+            X = (Client.Game.ClientBounds.Width  - Width)  >> 1;
             Y = (Client.Game.ClientBounds.Height - Height) >> 1;
 
             WantUpdateSize = false;

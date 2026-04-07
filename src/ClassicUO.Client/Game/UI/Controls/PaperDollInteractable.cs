@@ -444,16 +444,18 @@ namespace ClassicUO.Game.UI.Controls
 
         private static bool IsAnimExistsInGump(ushort animID, ref int offset, bool isFemale)
         {
+            ref readonly var gi1 = ref Client.Game.UO.Gumps.GetGump((ushort)(animID + offset));
             if (
                     animID + offset > GumpsLoader.MAX_GUMP_DATA_INDEX_COUNT
-                    || Client.Game.UO.Gumps.GetGump((ushort)(animID + offset)).Texture == null
+                    || (gi1.Texture == null && !gi1.Pending)
                 )
             {
                 // inverse
                 offset = isFemale ? Constants.MALE_GUMP_OFFSET : Constants.FEMALE_GUMP_OFFSET;
             }
 
-            if (Client.Game.UO.Gumps.GetGump((ushort)(animID + offset)).Texture == null)
+            ref readonly var gi2 = ref Client.Game.UO.Gumps.GetGump((ushort)(animID + offset));
+            if (gi2.Texture == null && !gi2.Pending)
             {
                 Log.Error(
                     $"Texture not found in paperdoll: gump_graphic: {(ushort)(animID + offset)}"

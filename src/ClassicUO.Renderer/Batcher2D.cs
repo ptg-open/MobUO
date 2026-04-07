@@ -484,6 +484,7 @@ namespace ClassicUO.Renderer
             float layerDepth
         )
         {
+            if (texture == null) return;
             int h = destinationRectangle.Height;
 
             Rectangle rect = sourceRectangle;
@@ -590,6 +591,7 @@ namespace ClassicUO.Renderer
             float depth
         )
         {
+            if (texture == null) return;
             AddSprite(texture, 0f, 0f, 1f, 1f, position.X, position.Y, texture.Width, texture.Height, color, 0f, 0f, 0f, 1f, depth, 0);
         }
 
@@ -602,6 +604,7 @@ namespace ClassicUO.Renderer
             float depth
         )
         {
+            if (texture == null) return;
             float sourceX, sourceY, sourceW, sourceH;
             float destW, destH;
 
@@ -638,6 +641,7 @@ namespace ClassicUO.Renderer
             float layerDepth
         )
         {
+            if (texture == null) return;
             float sourceX, sourceY, sourceW, sourceH;
             float destW = scale;
             float destH = scale;
@@ -693,6 +697,7 @@ namespace ClassicUO.Renderer
             float layerDepth
         )
         {
+            if (texture == null) return;
             float sourceX, sourceY, sourceW, sourceH;
             if (sourceRectangle.HasValue)
             {
@@ -740,6 +745,7 @@ namespace ClassicUO.Renderer
             float layerDepth
         )
         {
+            if (texture == null) return;
             AddSprite(
                 texture,
                 0.0f,
@@ -769,6 +775,7 @@ namespace ClassicUO.Renderer
             float layerDepth
         )
         {
+            if (texture == null) return;
             float sourceX, sourceY, sourceW, sourceH;
             if (sourceRectangle.HasValue)
             {
@@ -816,6 +823,7 @@ namespace ClassicUO.Renderer
             float layerDepth
         )
         {
+            if (texture == null) return;
             float sourceX, sourceY, sourceW, sourceH;
             if (sourceRectangle.HasValue)
             {
@@ -871,6 +879,7 @@ namespace ClassicUO.Renderer
             byte effects
         )
         {
+            if (texture == null) return;
             EnsureSize();
 
             SetVertex

@@ -55,7 +55,7 @@ namespace ClassicUO.Game.UI.Controls
 
                     ref readonly var gumpInfo = ref Client.Game.UO.Gumps.GetGump(_graphic);
 
-                    if (gumpInfo.Texture == null)
+                    if (gumpInfo.Texture == null && !gumpInfo.Pending)
                     {
                         Dispose();
 

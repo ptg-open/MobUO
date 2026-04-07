@@ -31,7 +31,7 @@ namespace ClassicUO.Game.UI.Controls
 
             ref readonly var gumpInfoFlag = ref Client.Game.UO.Gumps.GetGump(BUTTON_FLAG);
 
-            if (gumpInfoFlag.Texture == null)
+            if (gumpInfoFlag.Texture == null && !gumpInfoFlag.Pending)
             {
                 Dispose();
 

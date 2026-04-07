@@ -1,17 +1,19 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- On iOS the game logic is hosted inside the iOS app bundle, not as a standalone exe. -->
+    <!-- On mobile the game logic is hosted inside the app bundle, not as a standalone exe. -->
     <_IsIOSRid>$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('ios'))</_IsIOSRid>
-    <OutputType Condition="'$(_IsIOSRid)' == 'true'">Library</OutputType>
-    <OutputType Condition="'$(_IsIOSRid)' != 'true'">Exe</OutputType>
+    <_IsAndroidRid>$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('android'))</_IsAndroidRid>
+    <_IsMobileRid Condition="'$(_IsIOSRid)' == 'true' Or '$(_IsAndroidRid)' == 'true'">true</_IsMobileRid>
+    <OutputType Condition="'$(_IsMobileRid)' == 'true'">Library</OutputType>
+    <OutputType Condition="'$(_IsMobileRid)' != 'true'">Exe</OutputType>
     <ApplicationIcon>cuoicon.ico</ApplicationIcon>
     <AssemblyName>cuo</AssemblyName>
     <RootNamespace>ClassicUO</RootNamespace>
-    <!-- NativeAOT is desktop-only; iOS (device + simulator) uses interpreter/Mono JIT. -->
-    <PublishAot Condition="'$(_IsIOSRid)' != 'true'">true</PublishAot>
+    <!-- NativeAOT is desktop-only; mobile uses interpreter/Mono JIT. -->
+    <PublishAot Condition="'$(_IsMobileRid)' != 'true'">true</PublishAot>
     <!-- x64 platform target is only meaningful for desktop builds. -->
-    <PlatformTarget Condition="'$(_IsIOSRid)' != 'true'">x64</PlatformTarget>
+    <PlatformTarget Condition="'$(_IsMobileRid)' != 'true'">x64</PlatformTarget>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)'=='Release'">
@@ -29,6 +31,10 @@
     <DefineConstants>$(DefineConstants);IOS</DefineConstants>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(_IsAndroidRid)' == 'true'">
+    <DefineConstants>$(DefineConstants);ANDROID</DefineConstants>
+  </PropertyGroup>
+
 
   <ItemGroup>
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
@@ -36,6 +42,9 @@
     </AssemblyAttribute>
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
       <_Parameter1>ClassicUO.iOS</_Parameter1>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>ClassicUO.Android</_Parameter1>
     </AssemblyAttribute>
   </ItemGroup>
 

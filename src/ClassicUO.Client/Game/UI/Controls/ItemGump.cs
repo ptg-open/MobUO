@@ -50,7 +50,7 @@ namespace ClassicUO.Game.UI.Controls
                     ? ref Client.Game.UO.Gumps.GetGump(value)
                     : ref Client.Game.UO.Arts.GetArt(value);
 
-                if (spriteInfo.Texture == null)
+                if (spriteInfo.Texture == null && !spriteInfo.Pending)
                 {
                     Dispose();
 

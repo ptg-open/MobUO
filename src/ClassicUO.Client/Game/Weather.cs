@@ -441,15 +441,11 @@ namespace ClassicUO.Game
                         Vector2 start = new Vector2(x + oldX, y + oldY);
                         Vector2 end = new Vector2(x + effect.X, y + effect.Y);
 
-                        batcher.DrawLine
-                        (
-                           SolidColorTextureCache.GetTexture(Color.Blue),
-                           start,
-                           end,
-                           Vector3.UnitZ,
-                           2,
-                           layerDepth
-                        );
+                        var rainTex = SolidColorTextureCache.GetTexture(Color.Blue);
+                        if (rainTex != null)
+                        {
+                            batcher.DrawLine(rainTex, start, end, Vector3.UnitZ, 2, layerDepth);
+                        }
 
                         break;
 

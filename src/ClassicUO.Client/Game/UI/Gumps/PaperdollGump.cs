@@ -624,7 +624,6 @@ namespace ClassicUO.Game.UI.Gumps
                     break;
 
                 case Buttons.Status:
-
                     if (LocalSerial == World.Player)
                     {
                         UIManager.GetGump<BaseHealthBarGump>(LocalSerial)?.Dispose();

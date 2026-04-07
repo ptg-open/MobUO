@@ -22,7 +22,8 @@ namespace ClassicUO.Game.UI.Controls
 
             for (_maxIndex = 0; _maxIndex < 9; ++_maxIndex)
             {
-                if (Client.Game.UO.Gumps.GetGump((ushort)(Graphic + _maxIndex)).Texture == null)
+                ref readonly var gi = ref Client.Game.UO.Gumps.GetGump((ushort)(Graphic + _maxIndex));
+                if (gi.Texture == null && !gi.Pending)
                 {
                     break;
                 }

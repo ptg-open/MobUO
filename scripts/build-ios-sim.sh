@@ -49,7 +49,10 @@ echo "==> Building ClassicUO.iOS (iossimulator-arm64, Debug)..."
 dotnet build "$PROJ" \
     -f net10.0-ios \
     -r iossimulator-arm64 \
-    -c Debug
+    -c Debug \
+    -p:CodesignKey="" \
+    -p:CodesignProvision="" \
+    -p:CodesignRequireProvisioningProfile=false
 
 echo "==> Installing on booted simulator..."
 xcrun simctl install booted "$APP"

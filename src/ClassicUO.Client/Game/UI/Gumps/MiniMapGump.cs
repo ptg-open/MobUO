@@ -64,19 +64,15 @@ namespace ClassicUO.Game.UI.Gumps
 
             int index = _useLargeMap ? 1 : 0;
 
-            if (_blankGumpsPixels[index] == null)
-            {
-                int size = gumpInfo.UV.Width * gumpInfo.UV.Height;
-                _blankGumpsPixels[index] = new uint[size];
-                _blankGumpsPixels[index + 2] = new uint[size];
-                gumpInfo.Texture.GetData(0, gumpInfo.UV, _blankGumpsPixels[index], 0, size);
-
-                Array.Copy(_blankGumpsPixels[index], 0, _blankGumpsPixels[index + 2], 0, size);
-            }
+            // Clear pixel cache so the render lambda will reinitialize it with the
+            // correct texture on the next Draw — all GPU operations must happen there.
+            _blankGumpsPixels[index] = null;
+            _blankGumpsPixels[index + 2] = null;
 
             Width = gumpInfo.UV.Width;
             Height = gumpInfo.UV.Height;
-            CreateMiniMapTexture(gumpInfo.Texture, gumpInfo.UV, true);
+            // Do NOT call CreateMiniMapTexture here: it calls SetDataPointerEXT (GPU write)
+            // which must run during Draw phase. The render lambda below handles it.
         }
 
         public override void Update()
@@ -132,11 +128,26 @@ namespace ClassicUO.Game.UI.Gumps
                             _useLargeMap ? BIG_MAP_GRAPHIC : SMALL_MAP_GRAPHIC
                         );
 
-                    if (gumpInfo.Texture == null)
+                    if (gumpInfo.Texture == null && !gumpInfo.Pending)
                     {
                         Dispose();
 
                         return false;
+                    }
+
+                    if (gumpInfo.Texture == null)
+                    {
+                        return true; // still pending upload, skip this frame
+                    }
+
+                    int index = _useLargeMap ? 1 : 0;
+                    if (_blankGumpsPixels[index] == null)
+                    {
+                        int size = gumpInfo.UV.Width * gumpInfo.UV.Height;
+                        _blankGumpsPixels[index] = new uint[size];
+                        _blankGumpsPixels[index + 2] = new uint[size];
+                        gumpInfo.Texture.GetData(0, gumpInfo.UV, _blankGumpsPixels[index], 0, size);
+                        Array.Copy(_blankGumpsPixels[index], 0, _blankGumpsPixels[index + 2], 0, size);
                     }
 
                     batcher.Draw(gumpInfo.Texture, new Vector2(x, y), gumpInfo.UV, hueVector, layerDepth);
