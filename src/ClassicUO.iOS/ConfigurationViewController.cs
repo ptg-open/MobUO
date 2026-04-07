@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: BSD-2-Clause
 
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Net.Http;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using ClassicUO.Mobile;
 using Foundation;
 using UIKit;
 
@@ -19,12 +17,6 @@ namespace ClassicUO.iOS
     /// </summary>
     internal sealed class ConfigurationViewController : UIViewController
     {
-        private static readonly HashSet<string> WantedExtensions = new(StringComparer.OrdinalIgnoreCase)
-        {
-            ".mul", ".idx", ".def", ".bin", ".uop", ".txt", ".enu"
-        };
-        private static readonly string[] WantedPrefixes = { "cliloc." };
-
         private readonly ServerConfiguration _config;
         private readonly bool _isNew;
 
@@ -422,57 +414,7 @@ namespace ClassicUO.iOS
         {
             try
             {
-                Directory.CreateDirectory(_config.DataPath);
-                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
-
-                SetStatus("Fetching file list…");
-                var files = await FetchFileListAsync(http, baseUrl, ct);
-
-                if (files.Count == 0)
-                {
-                    SetStatus("No matching files found on server.\nCheck the URL and try again.");
-                    _cts = null;
-                    InvokeOnMainThread(() => SetDownloadInProgress(false));
-                    return;
-                }
-
-                int total = files.Count;
-                int done  = 0;
-
-                for (int i = 0; i < total; i++)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    string file = files[i];
-                    string dest = Path.Combine(_config.DataPath, file);
-
-                    if (File.Exists(dest) && new FileInfo(dest).Length > 0 && !IsCorruptUop(dest))
-                    {
-                        done++;
-                        SetStatus($"({done}/{total}) Skipping {file} (exists)");
-                        continue;
-                    }
-
-                    SetStatus($"({i + 1}/{total}) {file}…");
-
-                    using var resp = await http.GetAsync(
-                        baseUrl + file, HttpCompletionOption.ResponseHeadersRead, ct);
-                    resp.EnsureSuccessStatusCode();
-
-                    using var fs = File.Create(dest);
-                    try
-                    {
-                        await resp.Content.CopyToAsync(fs, ct);
-                    }
-                    catch
-                    {
-                        fs.Dispose();       // close before delete
-                        File.Delete(dest);  // remove the partial file
-                        throw;
-                    }
-                    done++;
-                }
-
-                SetStatus($"Done — {done} file(s) downloaded.");
+                await DataDownloader.DownloadAsync(baseUrl, _config.DataPath, SetStatus, ct);
                 InvokeOnMainThread(SaveAndLaunch);
             }
             catch (OperationCanceledException)
@@ -487,48 +429,6 @@ namespace ClassicUO.iOS
                 SetStatus($"Error: {ex.Message}");
                 InvokeOnMainThread(() => SetDownloadInProgress(false));
             }
-        }
-
-        // Returns true if the file is a UOP whose first 4 bytes do NOT match the UOP magic,
-        // indicating a partial or corrupt download that should be re-fetched.
-        private static bool IsCorruptUop(string path)
-        {
-            if (!path.EndsWith(".uop", StringComparison.OrdinalIgnoreCase))
-                return false;
-            try
-            {
-                using var f = File.OpenRead(path);
-                var buf = new byte[4];
-                return f.Read(buf, 0, 4) < 4
-                    || BitConverter.ToUInt32(buf, 0) != 0x0050594D; // UOP magic "MYP\0"
-            }
-            catch { return true; }
-        }
-
-        private static async Task<List<string>> FetchFileListAsync(
-            HttpClient http, string baseUrl, CancellationToken ct)
-        {
-            string html = await http.GetStringAsync(baseUrl, ct);
-            var results = new List<string>();
-
-            foreach (Match m in Regex.Matches(html, """href=["']([^"'?#/][^"'?#]*)["']""",
-                                               RegexOptions.IgnoreCase))
-            {
-                string name = Uri.UnescapeDataString(m.Groups[1].Value).Trim();
-
-                if (name.IndexOfAny(new[] { '/', '\\' }) >= 0)
-                    continue;
-
-                bool wanted = string.Equals(name, "client.exe", StringComparison.OrdinalIgnoreCase)
-                           || WantedExtensions.Contains(Path.GetExtension(name))
-                           || Array.Exists(WantedPrefixes, p =>
-                               name.StartsWith(p, StringComparison.OrdinalIgnoreCase));
-
-                if (wanted && !results.Exists(f => string.Equals(f, name, StringComparison.OrdinalIgnoreCase)))
-                    results.Add(name);
-            }
-
-            return results;
         }
 
         // ------------------------------------------------------------------

@@ -22,7 +22,6 @@ namespace ClassicUO.Game.UI.Controls
             CanMove = false;
             AcceptMouseInput = true;
             Alpha = alpha;
-            _texture = SolidColorTextureCache.GetTexture(Color.White);
 
             X = x;
             Y = y;
@@ -35,7 +34,7 @@ namespace ClassicUO.Game.UI.Controls
 
 
         public override ClickPriority Priority { get; set; } = ClickPriority.High;
-        protected readonly Texture2D _texture;
+        protected Texture2D _texture => SolidColorTextureCache.GetTexture(Color.White);
 
 
         public override bool AddToRenderLists(RenderLists renderLists, int x, int y, ref float layerDepthRef)

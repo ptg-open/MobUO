@@ -37,6 +37,12 @@ namespace ClassicUO
         /// </summary>
         internal static Action<Game.World>? OnMobileGumpsReady;
 
+        /// <summary>
+        /// Called at the end of <see cref="Initialize()"/>, just before the first game-loop
+        /// iteration. Android uses this to dismiss its "Launching…" dialog.
+        /// </summary>
+        internal static Action? OnInitialized;
+
         private SDL_EventFilter _filter;
 
         private bool _ignoreNextTextInput;
@@ -137,7 +143,9 @@ namespace ClassicUO
             SDL_SetEventFilter(_filter, IntPtr.Zero);
 #endif
 
+#if !ANDROID
             Microsoft.Xna.Framework.Input.TextInputEXT.StartTextInput();
+#endif
 
             _displayScale = DpiScale;
 
@@ -147,6 +155,8 @@ namespace ClassicUO
             SDL_FlushEvent((uint)SDL_EventType.SDL_EVENT_QUIT);
 
             base.Initialize();
+
+            OnInitialized?.Invoke();
         }
 
         protected override void LoadContent()
@@ -505,6 +515,9 @@ namespace ClassicUO
 
         protected override void Draw(GameTime gameTime)
         {
+            UO.Gumps?.FlushPendingUploads();
+            SolidColorTextureCache.FlushPendingTextures();
+
             _renderTargets.EnsureSizes(
                 GraphicsDevice,
                 new Rectangle(0, 0, GraphicManager.PreferredBackBufferWidth, GraphicManager.PreferredBackBufferHeight),
@@ -770,7 +783,12 @@ namespace ClassicUO
                     break;
 
                 case SDL_EventType.SDL_EVENT_MOUSE_MOTION:
-
+#if IOS || ANDROID
+                    // Touch is active — all motion is handled by SDL_EVENT_FINGER_MOTION.
+                    // Checking TouchPoints is more reliable than sdlEvent->motion.which because
+                    // SDL_CaptureMouse() can reroute events with the real device ID on physical hardware.
+                    if (Input.Touch.TouchPoints.Count > 0) break;
+#endif
                     if (UO.GameCursor != null && !UO.GameCursor.AllowDrawSDLCursor)
                     {
                         UO.GameCursor.AllowDrawSDLCursor = true;
@@ -804,6 +822,10 @@ namespace ClassicUO
 
                 case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN:
                 {
+#if IOS || ANDROID
+                    // Touch active — handled by SDL_EVENT_FINGER_DOWN.
+                    if (Input.Touch.TouchPoints.Count > 0) break;
+#endif
                     SDL_MouseButtonEvent mouse = sdlEvent->button;
 
                     // The values in MouseButtonType are chosen to exactly match the SDL values
@@ -904,6 +926,10 @@ namespace ClassicUO
 
                 case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP:
                 {
+#if IOS || ANDROID
+                    // Synthetic touch-generated mouse events — handled by SDL_EVENT_FINGER_*.
+                    if (sdlEvent->button.which == uint.MaxValue) break;
+#endif
                     SDL_MouseButtonEvent mouse = sdlEvent->button;
 
                     // The values in MouseButtonType are chosen to exactly match the SDL values
@@ -950,7 +976,7 @@ namespace ClassicUO
 
                     break;
                 }
-#if IOS
+#if IOS || ANDROID
                 case SDL_EventType.SDL_EVENT_FINGER_DOWN:
                 {
                     int tx = TouchNormToLogical(sdlEvent->tfinger.x, GraphicManager.PreferredBackBufferWidth);
@@ -1005,6 +1031,9 @@ namespace ClassicUO
                     int tx = TouchNormToLogical(sdlEvent->tfinger.x, GraphicManager.PreferredBackBufferWidth);
                     int ty = TouchNormToLogical(sdlEvent->tfinger.y, GraphicManager.PreferredBackBufferHeight);
 
+                    // Capture the stored position BEFORE Touch.Move() overwrites it.
+                    var prevPos = Input.Touch.GetPosition(sdlEvent->tfinger.fingerID);
+
                     Input.Touch.Move(sdlEvent->tfinger.fingerID, tx, ty);
 
                     if (Input.Touch.PrimaryFingerId == sdlEvent->tfinger.fingerID
@@ -1012,7 +1041,16 @@ namespace ClassicUO
                     {
                         Mouse.Position = new Microsoft.Xna.Framework.Point(tx, ty);
 
-                        if (Mouse.IsDragging)
+                        // Keep LClickPosition as the previous frame's position so that
+                        // AttemptDragControl's _dragOrigin reset always yields exactly one
+                        // frame's finger movement as the delta, regardless of how many times
+                        // AttemptDragControl re-runs (micro-lift, synthetic event slip-through).
+                        if (Mouse.LButtonPressed && prevPos != Microsoft.Xna.Framework.Point.Zero)
+                        {
+                            Mouse.LClickPosition = prevPos;
+                        }
+
+                        if (Mouse.LButtonPressed)
                         {
                             if (!Scene.OnMouseDragging())
                                 UIManager.OnMouseDragging();
@@ -1092,7 +1130,7 @@ namespace ClassicUO
         /// Converts an SDL normalized touch coordinate (0..1) to a logical screen pixel,
         /// applying the same DPI + backbuffer scaling used by Mouse.Update().
         /// </summary>
-#if IOS
+#if IOS || ANDROID
         private int TouchNormToLogical(float normalized, int backbufferDimension)
         {
             return (int)(normalized * backbufferDimension / DpiScale);

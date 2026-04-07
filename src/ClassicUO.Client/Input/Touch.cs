@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
-#if IOS
+#if IOS || ANDROID
 using Microsoft.Xna.Framework;
 using System.Collections.Generic;
 
@@ -73,4 +73,4 @@ namespace ClassicUO.Input
         }
     }
 }
-#endif
+#endif // IOS || ANDROID

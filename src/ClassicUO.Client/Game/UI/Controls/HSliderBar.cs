@@ -125,13 +125,15 @@ namespace ClassicUO.Game.UI.Controls
         {
             base.Update();
 
-            if (_clicked)
-            {
-                int x = Mouse.Position.X - X - ParentX;
-                int y = Mouse.Position.Y - Y - ParentY;
+            // Reset if the button was released without OnMouseUp firing (mobile edge case)
+            if (_clicked && !Mouse.LButtonPressed)
+                _clicked = false;
+        }
 
+        protected override void OnMouseOver(int x, int y)
+        {
+            if (_clicked)
                 CalculateNew(x);
-            }
         }
 
         public override bool AddToRenderLists(RenderLists renderLists, int x, int y, ref float layerDepthRef)

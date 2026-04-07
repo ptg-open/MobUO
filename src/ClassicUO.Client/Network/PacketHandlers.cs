@@ -4872,16 +4872,16 @@ namespace ClassicUO.Network
         private static void Logout(World world, ref StackDataReader p)
         {
             // http://docs.polserver.com/packets/index.php?Packet=0xD1
+            bool disconnectionRequested =
+                Client.Game.GetScene<GameScene>()?.DisconnectionRequested ?? false;
 
-            if (
-                Client.Game.GetScene<GameScene>().DisconnectionRequested
-                && (
-                    world.ClientFeatures.Flags
-                    & CharacterListFlags.CLF_OWERWRITE_CONFIGURATION_BUTTON
-                ) != 0
-            )
+            if (disconnectionRequested
+                && (world.ClientFeatures.Flags
+                    & CharacterListFlags.CLF_OWERWRITE_CONFIGURATION_BUTTON) != 0)
             {
-                if (p.ReadBool())
+                bool approved = p.ReadBool();
+
+                if (approved)
                 {
                     // client can disconnect
                     NetClient.Socket.Disconnect();

@@ -4,42 +4,33 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
-using System.Text.Json.Serialization;
+using ClassicUO.Mobile;
 using Foundation;
 
 namespace ClassicUO.iOS
 {
     /// <summary>
-    /// Represents a single named UO server configuration.
-    /// Each configuration has its own isolated UO data directory keyed by <see cref="Id"/>.
+    /// iOS-specific persistence for <see cref="ServerConfiguration"/> via NSUserDefaults.
+    /// Call <see cref="Register"/> once at application startup to wire up the platform
+    /// implementations for <see cref="ServerConfiguration.LoadAll"/>,
+    /// <see cref="ServerConfiguration.SaveAll"/>, and <see cref="ServerConfiguration.MigrateIfNeeded"/>.
     /// </summary>
-    public sealed class ServerConfiguration
+    internal static class ServerConfigurationPersistence
     {
-        public string Id            { get; set; } = Guid.NewGuid().ToString("N");
-        public string Name          { get; set; } = string.Empty;
-        public string ServerIP      { get; set; } = string.Empty;
-        public ushort Port          { get; set; } = 2593;
-        public byte   Encryption    { get; set; } = 0;
-        public string FileServerURL { get; set; } = string.Empty;
-
-        [JsonIgnore]
-        public string DataPath =>
-            Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                "UOData", Id);
-
-        [JsonIgnore]
-        public bool HasData =>
-            (File.Exists(Path.Combine(DataPath, "art.mul")) || File.Exists(Path.Combine(DataPath, "artLegacyMUL.uop")))
-         && (File.Exists(Path.Combine(DataPath, "map0.mul")) || File.Exists(Path.Combine(DataPath, "map0LegacyMUL.uop")));
-
         private const string DefaultsKey = "MobUOConfigurations";
+
+        public static void Register()
+        {
+            ServerConfiguration.PlatformLoadAll         = LoadAll;
+            ServerConfiguration.PlatformSaveAll         = SaveAll;
+            ServerConfiguration.PlatformMigrateIfNeeded = MigrateIfNeeded;
+        }
 
         // ------------------------------------------------------------------
         // Persistence
         // ------------------------------------------------------------------
 
-        public static List<ServerConfiguration> LoadAll()
+        private static List<ServerConfiguration> LoadAll()
         {
             string? json = NSUserDefaults.StandardUserDefaults.StringForKey(DefaultsKey);
             if (!string.IsNullOrEmpty(json))
@@ -54,7 +45,7 @@ namespace ClassicUO.iOS
             return new List<ServerConfiguration>();
         }
 
-        public static void SaveAll(List<ServerConfiguration> configs)
+        private static void SaveAll(List<ServerConfiguration> configs)
         {
             string json = JsonSerializer.Serialize(configs);
             NSUserDefaults.StandardUserDefaults.SetString(json, DefaultsKey);
@@ -70,7 +61,7 @@ namespace ClassicUO.iOS
         /// keys exist, migrate them into a single <see cref="ServerConfiguration"/> and
         /// move <c>Documents/UOData/</c> → <c>Documents/UOData/&lt;id&gt;/</c>.
         /// </summary>
-        public static void MigrateIfNeeded()
+        private static void MigrateIfNeeded()
         {
             var defaults = NSUserDefaults.StandardUserDefaults;
 

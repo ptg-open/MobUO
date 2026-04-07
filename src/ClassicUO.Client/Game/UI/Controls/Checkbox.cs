@@ -33,7 +33,8 @@ namespace ClassicUO.Game.UI.Controls
             ref readonly var gumpInfoInactive = ref Client.Game.UO.Gumps.GetGump(inactive);
             ref readonly var gumpInfoActive = ref Client.Game.UO.Gumps.GetGump(active);
 
-            if (gumpInfoInactive.Texture == null || gumpInfoActive.Texture == null)
+            if ((gumpInfoInactive.Texture == null && !gumpInfoInactive.Pending) ||
+                (gumpInfoActive.Texture == null && !gumpInfoActive.Pending))
             {
                 Dispose();
 

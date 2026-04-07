@@ -3,6 +3,7 @@
 using System;
 using System.IO;
 using ClassicUO.Game.Managers;
+using ClassicUO.Mobile;
 using Foundation;
 using UIKit;
 
@@ -45,6 +46,8 @@ namespace ClassicUO.iOS
             // Register the mobile overlay so GameController doesn't need to reference it directly.
             GameController.OnMobileGumpsReady = world =>
                 UIManager.Add(new ClassicUO.Game.UI.Gumps.MobileOverlayGump(world));
+
+            ServerConfigurationPersistence.Register();
 
             Foundation.NSRunLoop.Main.BeginInvokeOnMainThread(() =>
             {

@@ -1,0 +1,60 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationId>eu.classicuo.android</ApplicationId>
+    <ApplicationTitle>MobUO</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
+    <PublishAot>false</PublishAot>
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+
+    <!--
+      Directory.Build.props sets TargetFramework=net10.0 globally which would conflict;
+      override it here so this project targets the Android workload.
+    -->
+    <TargetFrameworkOverride>net10.0-android</TargetFrameworkOverride>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ClassicUO.Mobile\ClassicUO.Mobile.csproj" />
+    <ProjectReference Include="..\ClassicUO.Client\ClassicUO.Client.csproj">
+      <AdditionalProperties>RuntimeIdentifier=$(RuntimeIdentifier)</AdditionalProperties>
+    </ProjectReference>
+  </ItemGroup>
+
+  <!--
+    Native .so libraries for android-arm64.
+    Build them with: bash scripts/build-android-native-libs.sh
+  -->
+  <ItemGroup>
+    <AndroidNativeLibrary Include="..\..\external\android\arm64-v8a\libSDL3.so"
+                          Condition="Exists('..\..\external\android\arm64-v8a\libSDL3.so')" />
+    <AndroidNativeLibrary Include="..\..\external\android\arm64-v8a\libFNA3D.so"
+                          Condition="Exists('..\..\external\android\arm64-v8a\libFNA3D.so')" />
+    <AndroidNativeLibrary Include="..\..\external\android\arm64-v8a\libFAudio.so"
+                          Condition="Exists('..\..\external\android\arm64-v8a\libFAudio.so')" />
+  </ItemGroup>
+
+  <!-- SDLGameActivity: extends SDLActivity to bootstrap SDL3 JNI before the .NET game loop. -->
+  <ItemGroup>
+    <AndroidJavaSource Include="SDLGameActivity.java" />
+  </ItemGroup>
+
+  <!--
+    SDL3 Android Java glue — required by libSDL3.so JNI_OnLoad.
+    Included as a precompiled JAR with Bind="false" so the classes land in the
+    APK's DEX (making them visible to SDL3's JNI) without generating C# bindings.
+    Rebuild the JAR with: bash scripts/build-android-native-libs.sh
+  -->
+  <ItemGroup>
+    <AndroidJavaLibrary Include="..\..\external\android\sdl3-java.jar" Bind="false"
+                        Condition="Exists('..\..\external\android\sdl3-java.jar')" />
+  </ItemGroup>
+
+</Project>

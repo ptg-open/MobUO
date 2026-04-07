@@ -45,6 +45,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\ClassicUO.Mobile\ClassicUO.Mobile.csproj" />
     <!--
       Propagate the RuntimeIdentifier so ClassicUO.Client's conditional properties
       (OutputType=Library, PublishAot=false) fire correctly when built for iOS.

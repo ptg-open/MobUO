@@ -317,12 +317,12 @@ namespace ClassicUO.Game.UI.Gumps
         private static Color HPB_COLOR_DRAW_BLUE = Color.DodgerBlue;
         private static Color HPB_COLOR_DRAW_BLACK = Color.Black;
 
-        private static readonly Texture2D HPB_COLOR_BLUE = SolidColorTextureCache.GetTexture(Color.DodgerBlue);
-        private static readonly Texture2D HPB_COLOR_GRAY = SolidColorTextureCache.GetTexture(Color.Gray);
-        private static readonly Texture2D HPB_COLOR_RED = SolidColorTextureCache.GetTexture(Color.Red);
-        private static readonly Texture2D HPB_COLOR_YELLOW = SolidColorTextureCache.GetTexture(Color.Orange);
-        private static readonly Texture2D HPB_COLOR_POISON = SolidColorTextureCache.GetTexture(Color.LimeGreen);
-        private static readonly Texture2D HPB_COLOR_BLACK = SolidColorTextureCache.GetTexture(Color.Black);
+        private static Texture2D HPB_COLOR_BLUE   => SolidColorTextureCache.GetTexture(Color.DodgerBlue);
+        private static Texture2D HPB_COLOR_GRAY   => SolidColorTextureCache.GetTexture(Color.Gray);
+        private static Texture2D HPB_COLOR_RED    => SolidColorTextureCache.GetTexture(Color.Red);
+        private static Texture2D HPB_COLOR_YELLOW => SolidColorTextureCache.GetTexture(Color.Orange);
+        private static Texture2D HPB_COLOR_POISON => SolidColorTextureCache.GetTexture(Color.LimeGreen);
+        private static Texture2D HPB_COLOR_BLACK  => SolidColorTextureCache.GetTexture(Color.Black);
 
         private readonly LineCHB[] _bars = new LineCHB[3];
         private readonly LineCHB[] _border = new LineCHB[4];
@@ -1200,6 +1200,8 @@ namespace ClassicUO.Game.UI.Gumps
 
         private class LineCHB : Line
         {
+            private readonly Color _colorKey;
+
             public LineCHB(int x, int y, int w, int h, uint color) : base
             (
                 x,
@@ -1210,8 +1212,9 @@ namespace ClassicUO.Game.UI.Gumps
             )
             {
                 LineWidth = w;
-
-                LineColor = SolidColorTextureCache.GetTexture(new Color { PackedValue = color });
+                _colorKey = new Color { PackedValue = color };
+                // Queue the color for GPU creation on next flush (no GPU op here).
+                SolidColorTextureCache.GetTexture(_colorKey);
 
                 CanMove = true;
             }
@@ -1228,7 +1231,7 @@ namespace ClassicUO.Game.UI.Gumps
                     {
                         batcher.Draw
                         (
-                            LineColor,
+                            LineColor ?? SolidColorTextureCache.GetTexture(_colorKey),
                             new Rectangle
                             (
                                 x,

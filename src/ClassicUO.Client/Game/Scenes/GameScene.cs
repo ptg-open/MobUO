@@ -96,6 +96,7 @@ namespace ClassicUO.Game.Scenes
         {
             base.Load();
 
+
             Client.Game.Window.AllowUserResizing = true;
 
             Camera.Zoom = ProfileManager.CurrentProfile.DefaultScale;
@@ -370,33 +371,27 @@ namespace ClassicUO.Game.Scenes
 
         public void RequestQuitGame()
         {
-            UIManager.Add(
-                new QuestionGump(
-                    _world,
-                    ResGeneral.QuitPrompt,
-                    s =>
+            UIManager.Add(new QuestionGump(
+                _world,
+                ResGeneral.QuitPrompt,
+                s =>
+                {
+                    if (s)
                     {
-                        if (s)
+                        if ((_world.ClientFeatures.Flags
+                             & CharacterListFlags.CLF_OWERWRITE_CONFIGURATION_BUTTON) != 0)
                         {
-                            if (
-                                (
-                                    _world.ClientFeatures.Flags
-                                    & CharacterListFlags.CLF_OWERWRITE_CONFIGURATION_BUTTON
-                                ) != 0
-                            )
-                            {
-                                DisconnectionRequested = true;
-                                NetClient.Socket.Send_LogoutNotification();
-                            }
-                            else
-                            {
-                                NetClient.Socket.Disconnect();
-                                Client.Game.SetScene(new LoginScene(_world));
-                            }
+                            DisconnectionRequested = true;
+                            NetClient.Socket.Send_LogoutNotification();
+                        }
+                        else
+                        {
+                            NetClient.Socket.Disconnect();
+                            Client.Game.SetScene(new LoginScene(_world));
                         }
                     }
-                )
-            );
+                }
+            ));
         }
 
         public void AddLight(GameObject obj, GameObject lightObject, int x, int y)
